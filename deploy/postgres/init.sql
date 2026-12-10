@@ -1,0 +1,2 @@
+CREATE DATABASE exchanger;
+CREATE DATABASE wallet;
