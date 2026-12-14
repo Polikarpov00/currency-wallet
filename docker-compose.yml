@@ -14,5 +14,33 @@ services:
       interval: 5s
       retries: 5
 
+  exchanger-migrate:
+    image: migrate/migrate
+    volumes:
+      - ./gw-exchanger/migrations:/migrations
+    command: ["-path", "/migrations", "-database", "postgres://postgres:postgres@postgres:5432/exchanger?sslmode=disable", "up"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  gw-exchanger:
+    build:
+      context: .
+      dockerfile: gw-exchanger/Dockerfile
+    environment:
+      LOG_LEVEL: info
+      GRPC_PORT: "50051"
+      DB_HOST: postgres      # внутри docker-сети хост = имя сервиса, не localhost!
+      DB_PORT: "5432"
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: exchanger
+      DB_SSLMODE: disable
+    ports:
+      - "50051:50051"
+    depends_on:
+      exchanger-migrate:
+        condition: service_completed_successfully
+
 volumes:
   pgdata:
