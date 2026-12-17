@@ -1,6 +1,11 @@
 package storages
 
-import "context"
+import (
+	"context"
+	"errors"
+)
+
+var ErrCurrencyNotFound = errors.New("currency not found")
 
 type Storage interface {
 	GetAllRates(ctx context.Context) (map[string]float64, error)

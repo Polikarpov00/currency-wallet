@@ -11,4 +11,5 @@ const (
 	defaultDBSSLMode     string = "disable"
 	defaultJWTTTL        string = "24h"
 	defaultExchangerAddr string = "localhost:50051"
+	defaultRatesCacheTTL string = "30s"
 )

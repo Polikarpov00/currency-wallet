@@ -23,6 +23,7 @@ type Config struct {
 	JWTSecret     string
 	JWTTTL        time.Duration
 	ExchangerAddr string
+	RatesCacheTTL time.Duration
 	DB            DB
 }
 
@@ -43,6 +44,12 @@ func Load(path string) (*Config, error) {
 		return nil, fmt.Errorf("parse JWT_TTL %q: %w", ttlStr, err)
 	}
 
+	cacheTTLStr := getEnv("RATES_CACHE_TTL", defaultRatesCacheTTL)
+	parsedCacheTTL, err := time.ParseDuration(cacheTTLStr)
+	if err != nil {
+		return nil, fmt.Errorf("parse RATES_CACHE_TTL %q: %w", cacheTTLStr, err)
+	}
+
 	jwtSecret := os.Getenv("JWT_SECRET")
 	if jwtSecret == "" {
 		return nil, fmt.Errorf("JWT_SECRET is required")
@@ -54,6 +61,7 @@ func Load(path string) (*Config, error) {
 		JWTSecret:     jwtSecret,
 		JWTTTL:        parsedTTL,
 		ExchangerAddr: getEnv("EXCHANGER_ADDR", defaultExchangerAddr),
+		RatesCacheTTL: parsedCacheTTL,
 		DB: DB{
 			Host:     getEnv("DB_HOST", defaultDBHost),
 			Port:     getEnv("DB_PORT", defaultDBPort),
