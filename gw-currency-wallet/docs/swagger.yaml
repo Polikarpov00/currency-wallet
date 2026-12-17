@@ -1,0 +1,359 @@
+basePath: /api/v1
+definitions:
+  handler.balanceResponse:
+    properties:
+      balance:
+        additionalProperties:
+          type: number
+        type: object
+    type: object
+  handler.errorResponse:
+    properties:
+      error:
+        example: Invalid request body
+        type: string
+    type: object
+  handler.exchangeRequest:
+    properties:
+      amount:
+        example: 100
+        type: number
+      from_currency:
+        enum:
+        - USD
+        - RUB
+        - EUR
+        example: USD
+        type: string
+      to_currency:
+        enum:
+        - USD
+        - RUB
+        - EUR
+        example: EUR
+        type: string
+    required:
+    - from_currency
+    - to_currency
+    type: object
+  handler.exchangeResponse:
+    properties:
+      exchanged_amount:
+        example: 85
+        type: number
+      message:
+        example: Exchange successful
+        type: string
+      new_balance:
+        additionalProperties:
+          type: number
+        type: object
+    type: object
+  handler.loginRequest:
+    properties:
+      password:
+        example: secret123
+        type: string
+      username:
+        example: bob
+        type: string
+    required:
+    - password
+    - username
+    type: object
+  handler.messageResponse:
+    properties:
+      message:
+        example: User registered successfully
+        type: string
+    type: object
+  handler.operationRequest:
+    properties:
+      amount:
+        example: 100.5
+        type: number
+      currency:
+        enum:
+        - USD
+        - RUB
+        - EUR
+        example: USD
+        type: string
+    required:
+    - currency
+    type: object
+  handler.operationResponse:
+    properties:
+      message:
+        example: Account topped up successfully
+        type: string
+      new_balance:
+        additionalProperties:
+          type: number
+        type: object
+    type: object
+  handler.ratesResponse:
+    properties:
+      rates:
+        additionalProperties:
+          type: number
+        type: object
+    type: object
+  handler.registerRequest:
+    properties:
+      email:
+        example: bob@example.com
+        maxLength: 254
+        type: string
+      password:
+        description: 72 байта — предел bcrypt
+        example: secret123
+        maxLength: 72
+        minLength: 6
+        type: string
+      username:
+        example: bob
+        maxLength: 50
+        minLength: 3
+        type: string
+    required:
+    - email
+    - password
+    - username
+    type: object
+  handler.tokenResponse:
+    properties:
+      token:
+        example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...
+        type: string
+    type: object
+info:
+  contact: {}
+  description: 'Кошелёк: регистрация, баланс, пополнение, вывод и обмен валют.'
+  title: gw-currency-wallet API
+  version: "1.0"
+paths:
+  /balance:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.balanceResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Баланс по всем валютам
+      tags:
+      - wallet
+  /exchange:
+    post:
+      consumes:
+      - application/json
+      description: Курс берётся из кэша (TTL), при промахе — из gw-exchanger.
+      parameters:
+      - description: Откуда, куда и сколько
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.exchangeRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.exchangeResponse'
+        "400":
+          description: Недостаточно средств или неверные валюты
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "503":
+          description: Курсы недоступны
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Обмен валют
+      tags:
+      - exchange
+  /exchange/rates:
+    get:
+      description: Всегда идёт в gw-exchanger и обновляет кэш. Курсы — к USD.
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.ratesResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Не удалось получить курсы
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Актуальные курсы валют
+      tags:
+      - exchange
+  /login:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Логин и пароль
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.loginRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.tokenResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Неверный логин или пароль
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      summary: Вход, выдача JWT
+      tags:
+      - auth
+  /register:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Данные нового пользователя
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.registerRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/handler.messageResponse'
+        "400":
+          description: Невалидное тело или пользователь уже существует
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      summary: Регистрация пользователя
+      tags:
+      - auth
+  /wallet/deposit:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Сумма (> 0, до 2 знаков) и валюта
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.operationRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.operationResponse'
+        "400":
+          description: Неверная сумма или валюта
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Пополнение счёта
+      tags:
+      - wallet
+  /wallet/withdraw:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Сумма (> 0, до 2 знаков) и валюта
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.operationRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.operationResponse'
+        "400":
+          description: Недостаточно средств или неверная сумма
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/handler.errorResponse'
+      security:
+      - BearerAuth: []
+      summary: Вывод средств
+      tags:
+      - wallet
+securityDefinitions:
+  BearerAuth:
+    description: 'Введи: Bearer <токен из /login>'
+    in: header
+    name: Authorization
+    type: apiKey
+swagger: "2.0"

@@ -1,12 +1,17 @@
 package handler
 
 import (
+	_ "github.com/Polikarpov00/gw-currency-wallet/docs" // регистрирует сгенерированную спецификацию
 	"github.com/gin-gonic/gin"
+	swaggerFiles "github.com/swaggo/files"
+	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
 func (h *Handler) Router() *gin.Engine {
 	r := gin.New()
 	r.Use(gin.Recovery(), h.requestLogger())
+
+	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
 
 	api := r.Group("/api/v1")
 	api.POST("/register", h.register)

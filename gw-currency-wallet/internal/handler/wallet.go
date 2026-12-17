@@ -11,10 +11,20 @@ import (
 )
 
 type operationRequest struct {
-	Amount   decimal.Decimal `json:"amount"`
-	Currency string          `json:"currency" binding:"required"`
+	Amount   decimal.Decimal `json:"amount" swaggertype:"number" example:"100.5"`
+	Currency string          `json:"currency" binding:"required" enums:"USD,RUB,EUR" example:"USD"`
 }
 
+// getBalance godoc
+//
+//	@Summary	Баланс по всем валютам
+//	@Tags		wallet
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Success	200	{object}	balanceResponse
+//	@Failure	401	{object}	errorResponse
+//	@Failure	500	{object}	errorResponse
+//	@Router		/balance [get]
 func (h *Handler) getBalance(c *gin.Context) {
 	userID := c.GetInt64(ctxUserID)
 
@@ -25,9 +35,22 @@ func (h *Handler) getBalance(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"balance": toFloatMap(balances)})
+	c.JSON(http.StatusOK, balanceResponse{Balance: toFloatMap(balances)})
 }
 
+// deposit godoc
+//
+//	@Summary	Пополнение счёта
+//	@Tags		wallet
+//	@Accept		json
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Param		request	body		operationRequest	true	"Сумма (> 0, до 2 знаков) и валюта"
+//	@Success	200		{object}	operationResponse
+//	@Failure	400		{object}	errorResponse	"Неверная сумма или валюта"
+//	@Failure	401		{object}	errorResponse
+//	@Failure	500		{object}	errorResponse
+//	@Router		/wallet/deposit [post]
 func (h *Handler) deposit(c *gin.Context) {
 	userID := c.GetInt64(ctxUserID)
 
@@ -54,12 +77,25 @@ func (h *Handler) deposit(c *gin.Context) {
 		slog.String("currency", req.Currency),
 		slog.String("amount", req.Amount.StringFixed(2)),
 	)
-	c.JSON(http.StatusOK, gin.H{
-		"message":     "Account topped up successfully",
-		"new_balance": toFloatMap(balances),
+	c.JSON(http.StatusOK, operationResponse{
+		Message:    "Account topped up successfully",
+		NewBalance: toFloatMap(balances),
 	})
 }
 
+// withdraw godoc
+//
+//	@Summary	Вывод средств
+//	@Tags		wallet
+//	@Accept		json
+//	@Produce	json
+//	@Security	BearerAuth
+//	@Param		request	body		operationRequest	true	"Сумма (> 0, до 2 знаков) и валюта"
+//	@Success	200		{object}	operationResponse
+//	@Failure	400		{object}	errorResponse	"Недостаточно средств или неверная сумма"
+//	@Failure	401		{object}	errorResponse
+//	@Failure	500		{object}	errorResponse
+//	@Router		/wallet/withdraw [post]
 func (h *Handler) withdraw(c *gin.Context) {
 	userID := c.GetInt64(ctxUserID)
 
@@ -88,9 +124,9 @@ func (h *Handler) withdraw(c *gin.Context) {
 		slog.String("currency", req.Currency),
 		slog.String("amount", req.Amount.StringFixed(2)),
 	)
-	c.JSON(http.StatusOK, gin.H{
-		"message":     "Withdrawal successful",
-		"new_balance": toFloatMap(balances),
+	c.JSON(http.StatusOK, operationResponse{
+		Message:    "Withdrawal successful",
+		NewBalance: toFloatMap(balances),
 	})
 }
 

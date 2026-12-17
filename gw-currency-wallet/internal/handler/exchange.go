@@ -11,11 +11,22 @@ import (
 )
 
 type exchangeRequest struct {
-	FromCurrency string          `json:"from_currency" binding:"required"`
-	ToCurrency   string          `json:"to_currency" binding:"required"`
-	Amount       decimal.Decimal `json:"amount"`
+	FromCurrency string          `json:"from_currency" binding:"required" enums:"USD,RUB,EUR" example:"USD"`
+	ToCurrency   string          `json:"to_currency" binding:"required" enums:"USD,RUB,EUR" example:"EUR"`
+	Amount       decimal.Decimal `json:"amount" swaggertype:"number" example:"100"`
 }
 
+// getRates godoc
+//
+//	@Summary		Актуальные курсы валют
+//	@Description	Всегда идёт в gw-exchanger и обновляет кэш. Курсы — к USD.
+//	@Tags			exchange
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Success		200	{object}	ratesResponse
+//	@Failure		401	{object}	errorResponse
+//	@Failure		500	{object}	errorResponse	"Не удалось получить курсы"
+//	@Router			/exchange/rates [get]
 func (h *Handler) getRates(c *gin.Context) {
 	rates, err := h.exchange.GetRates(c.Request.Context())
 	if err != nil {
@@ -24,9 +35,25 @@ func (h *Handler) getRates(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"rates": toFloatMap(rates)})
+	c.JSON(http.StatusOK, ratesResponse{Rates: toFloatMap(rates)})
+
 }
 
+// exchangeCurrency godoc
+//
+//	@Summary		Обмен валют
+//	@Description	Курс берётся из кэша (TTL), при промахе — из gw-exchanger.
+//	@Tags			exchange
+//	@Accept			json
+//	@Produce		json
+//	@Security		BearerAuth
+//	@Param			request	body		exchangeRequest	true	"Откуда, куда и сколько"
+//	@Success		200		{object}	exchangeResponse
+//	@Failure		400		{object}	errorResponse	"Недостаточно средств или неверные валюты"
+//	@Failure		401		{object}	errorResponse
+//	@Failure		503		{object}	errorResponse	"Курсы недоступны"
+//	@Failure		500		{object}	errorResponse
+//	@Router			/exchange [post]
 func (h *Handler) exchangeCurrency(c *gin.Context) {
 	userID := c.GetInt64(ctxUserID)
 
@@ -61,10 +88,10 @@ func (h *Handler) exchangeCurrency(c *gin.Context) {
 		slog.String("amount", req.Amount.StringFixed(2)),
 		slog.String("exchanged", res.ExchangedAmount.StringFixed(2)),
 	)
-	c.JSON(http.StatusOK, gin.H{
-		"message":          "Exchange successful",
-		"exchanged_amount": res.ExchangedAmount.InexactFloat64(),
-		"new_balance": toFloatMap(map[string]decimal.Decimal{
+	c.JSON(http.StatusOK, exchangeResponse{
+		Message:         "Exchange successful",
+		ExchangedAmount: res.ExchangedAmount.InexactFloat64(),
+		NewBalance: toFloatMap(map[string]decimal.Decimal{
 			req.FromCurrency: res.NewBalance[req.FromCurrency],
 			req.ToCurrency:   res.NewBalance[req.ToCurrency],
 		}),

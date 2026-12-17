@@ -42,5 +42,39 @@ services:
       exchanger-migrate:
         condition: service_completed_successfully
 
+  wallet-migrate:
+    image: migrate/migrate
+    volumes:
+      - ./gw-currency-wallet/migrations:/migrations
+    command: ["-path", "/migrations", "-database", "postgres://postgres:postgres@postgres:5432/wallet?sslmode=disable", "up"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  gw-currency-wallet:
+    build:
+      context: .
+      dockerfile: gw-currency-wallet/Dockerfile
+    environment:
+      LOG_LEVEL: info
+      HTTP_PORT: "8080"
+      DB_HOST: postgres
+      DB_PORT: "5432"
+      DB_USER: postgres
+      DB_PASSWORD: postgres
+      DB_NAME: wallet
+      DB_SSLMODE: disable
+      JWT_SECRET: ${JWT_SECRET:-dev_only_change_me}
+      JWT_TTL: 24h
+      EXCHANGER_ADDR: gw-exchanger:50051   # имя сервиса, не localhost
+      RATES_CACHE_TTL: 30s
+    ports:
+      - "8080:8080"
+    depends_on:
+      wallet-migrate:
+        condition: service_completed_successfully
+      gw-exchanger:
+        condition: service_started
+
 volumes:
   pgdata:

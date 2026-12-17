@@ -10,16 +10,27 @@ import (
 )
 
 type registerRequest struct {
-	Username string `json:"username" binding:"required,min=3,max=50"`
-	Password string `json:"password" binding:"required,min=6,max=72"` // 72 байта — предел bcrypt
-	Email    string `json:"email" binding:"required,email,max=254"`
+	Username string `json:"username" binding:"required,min=3,max=50" example:"bob"`
+	Password string `json:"password" binding:"required,min=6,max=72" example:"secret123"` // 72 байта — предел bcrypt
+	Email    string `json:"email" binding:"required,email,max=254" example:"bob@example.com"`
 }
 
 type loginRequest struct {
-	Username string `json:"username" binding:"required"`
-	Password string `json:"password" binding:"required"`
+	Username string `json:"username" binding:"required" example:"bob"`
+	Password string `json:"password" binding:"required" example:"secret123"`
 }
 
+// register godoc
+//
+//	@Summary	Регистрация пользователя
+//	@Tags		auth
+//	@Accept		json
+//	@Produce	json
+//	@Param		request	body		registerRequest	true	"Данные нового пользователя"
+//	@Success	201		{object}	messageResponse
+//	@Failure	400		{object}	errorResponse	"Невалидное тело или пользователь уже существует"
+//	@Failure	500		{object}	errorResponse
+//	@Router		/register [post]
 func (h *Handler) register(c *gin.Context) {
 	var req registerRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -40,9 +51,21 @@ func (h *Handler) register(c *gin.Context) {
 	}
 
 	h.log.Info("user registered", slog.String("username", req.Username))
-	c.JSON(http.StatusCreated, gin.H{"message": "User registered successfully"})
+	c.JSON(http.StatusCreated, messageResponse{Message: "User registered successfully"})
 }
 
+// login godoc
+//
+//	@Summary	Вход, выдача JWT
+//	@Tags		auth
+//	@Accept		json
+//	@Produce	json
+//	@Param		request	body		loginRequest	true	"Логин и пароль"
+//	@Success	200		{object}	tokenResponse
+//	@Failure	400		{object}	errorResponse
+//	@Failure	401		{object}	errorResponse	"Неверный логин или пароль"
+//	@Failure	500		{object}	errorResponse
+//	@Router		/login [post]
 func (h *Handler) login(c *gin.Context) {
 	var req loginRequest
 	if err := c.ShouldBindJSON(&req); err != nil {
@@ -62,5 +85,5 @@ func (h *Handler) login(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"token": token})
+	c.JSON(http.StatusOK, tokenResponse{Token: token})
 }

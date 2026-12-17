@@ -21,6 +21,14 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+//	@title						gw-currency-wallet API
+//	@version					1.0
+//	@description				Кошелёк: регистрация, баланс, пополнение, вывод и обмен валют.
+//	@BasePath					/api/v1
+//	@securityDefinitions.apikey	BearerAuth
+//	@in							header
+//	@name						Authorization
+//	@description				Введи: Bearer <токен из /login>
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
