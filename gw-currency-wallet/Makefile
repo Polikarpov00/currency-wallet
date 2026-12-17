@@ -1,6 +1,6 @@
 DB_URL ?= postgres://postgres:postgres@localhost:5432/wallet?sslmode=disable
 
-.PHONY: run build migrate-up migrate-down
+.PHONY: run build migrate-up migrate-down migrate-force test cover
 
 run:
 	go run ./cmd -c config.env
@@ -16,3 +16,10 @@ migrate-down:
 
 migrate-force:
 	migrate -path migrations -database "$(DB_URL)" force $(V)
+
+test:
+	go test -race -count=1 ./...
+
+cover:
+	go test -count=1 -coverprofile=coverage.out ./internal/...
+	go tool cover -func=coverage.out | tail -1
