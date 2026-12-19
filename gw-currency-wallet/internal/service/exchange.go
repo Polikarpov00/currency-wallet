@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/Polikarpov00/gw-currency-wallet/internal/events"
 	"github.com/Polikarpov00/gw-currency-wallet/internal/storages"
 	"github.com/shopspring/decimal"
 )
@@ -29,13 +30,15 @@ type ExchangeService struct {
 	rates   RatesClient
 	wallets ExchangeStorage
 	cache   *rateCache
+	events  EventPublisher
 }
 
-func NewExchangeService(rates RatesClient, wallets ExchangeStorage, cacheTTL time.Duration) *ExchangeService {
+func NewExchangeService(rates RatesClient, wallets ExchangeStorage, cacheTTL time.Duration, events EventPublisher) *ExchangeService {
 	return &ExchangeService{
 		rates:   rates,
 		wallets: wallets,
 		cache:   newRateCache(cacheTTL),
+		events:  events,
 	}
 }
 
@@ -55,7 +58,17 @@ func (s *ExchangeService) cachedRates(ctx context.Context) (map[string]decimal.D
 	return s.GetRates(ctx)
 }
 
-func (s *ExchangeService) Exchange(ctx context.Context, userID int64, from, to string, amount decimal.Decimal) (ExchangeResult, error) {
+func (s *ExchangeService) Exchange(ctx context.Context, userID int64, from, to string, amount decimal.Decimal) (_ ExchangeResult, err error) {
+	var exchanged decimal.Decimal
+	defer func() {
+		e := events.New(events.TypeExchange, userID, from, amount, err)
+		e.ToCurrency = to
+		if err == nil {
+			e.ToAmount = exchanged
+		}
+		s.events.Publish(ctx, e)
+	}()
+
 	if err := validateOperation(from, amount); err != nil {
 		return ExchangeResult{}, err
 	}
@@ -74,7 +87,7 @@ func (s *ExchangeService) Exchange(ctx context.Context, userID int64, from, to s
 		return ExchangeResult{}, fmt.Errorf("%w: no valid rate for %s/%s", ErrRatesUnavailable, from, to)
 	}
 
-	exchanged := amount.Mul(rateTo).Div(rateFrom).Truncate(2)
+	exchanged = amount.Mul(rateTo).Div(rateFrom).Truncate(2)
 	if !exchanged.IsPositive() {
 		return ExchangeResult{}, ErrInvalidAmount
 	}

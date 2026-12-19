@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/Polikarpov00/gw-currency-wallet/internal/events"
 	"github.com/Polikarpov00/gw-currency-wallet/internal/storages"
 	"github.com/shopspring/decimal"
 )
@@ -31,10 +32,11 @@ type WalletStorage interface {
 
 type WalletService struct {
 	wallets WalletStorage
+	events  EventPublisher
 }
 
-func NewWalletService(wallets WalletStorage) *WalletService {
-	return &WalletService{wallets: wallets}
+func NewWalletService(wallets WalletStorage, events EventPublisher) *WalletService {
+	return &WalletService{wallets: wallets, events: events}
 }
 
 func (s *WalletService) GetBalances(ctx context.Context, userID int64) (map[string]decimal.Decimal, error) {
@@ -45,7 +47,11 @@ func (s *WalletService) GetBalances(ctx context.Context, userID int64) (map[stri
 	return balances, nil
 }
 
-func (s *WalletService) Deposit(ctx context.Context, userID int64, currency string, amount decimal.Decimal) (map[string]decimal.Decimal, error) {
+func (s *WalletService) Deposit(ctx context.Context, userID int64, currency string, amount decimal.Decimal) (_ map[string]decimal.Decimal, err error) {
+	defer func() {
+		s.events.Publish(ctx, events.New(events.TypeDeposit, userID, currency, amount, err))
+	}()
+
 	if err := validateOperation(currency, amount); err != nil {
 		return nil, err
 	}
@@ -60,7 +66,11 @@ func (s *WalletService) Deposit(ctx context.Context, userID int64, currency stri
 	return balances, nil
 }
 
-func (s *WalletService) Withdraw(ctx context.Context, userID int64, currency string, amount decimal.Decimal) (map[string]decimal.Decimal, error) {
+func (s *WalletService) Withdraw(ctx context.Context, userID int64, currency string, amount decimal.Decimal) (_ map[string]decimal.Decimal, err error) {
+	defer func() {
+		s.events.Publish(ctx, events.New(events.TypeWithdraw, userID, currency, amount, err))
+	}()
+
 	if err := validateOperation(currency, amount); err != nil {
 		return nil, err
 	}
@@ -90,4 +100,8 @@ func validateOperation(currency string, amount decimal.Decimal) error {
 		return ErrInvalidAmount
 	}
 	return nil
+}
+
+type EventPublisher interface {
+	Publish(ctx context.Context, e events.Event)
 }

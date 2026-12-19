@@ -46,7 +46,7 @@ func TestDeposit_Success(t *testing.T) {
 	st := new(mockStorage)
 	want := balances{"USD": dec("150"), "RUB": dec("0"), "EUR": dec("0")}
 	st.On("Deposit", mock.Anything, int64(7), "USD", decEq("50")).Return(want, nil).Once()
-	svc := NewWalletService(st)
+	svc := NewWalletService(st, nopEvents{})
 
 	got, err := svc.Deposit(context.Background(), 7, "USD", dec("50"))
 
@@ -57,7 +57,7 @@ func TestDeposit_Success(t *testing.T) {
 
 func TestDeposit_InvalidInput_DoesNotTouchStorage(t *testing.T) {
 	st := new(mockStorage) // ни одного On(...): любой вызов хранилища уронит тест
-	svc := NewWalletService(st)
+	svc := NewWalletService(st, nopEvents{})
 
 	_, err := svc.Deposit(context.Background(), 7, "GBP", dec("50"))
 	assert.ErrorIs(t, err, ErrInvalidCurrency)
@@ -87,7 +87,7 @@ func TestWithdraw(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			st := new(mockStorage)
 			st.On("Withdraw", mock.Anything, int64(7), "USD", decEq("30")).Return(tt.storageRet, tt.storageErr).Once()
-			svc := NewWalletService(st)
+			svc := NewWalletService(st, nopEvents{})
 
 			got, err := svc.Withdraw(context.Background(), 7, "USD", dec("30"))
 

@@ -21,7 +21,7 @@ func TestGetRates(t *testing.T) {
 	t.Run("ok and cached", func(t *testing.T) {
 		rc, st := new(mockRates), new(mockStorage)
 		rc.On("GetRates", mock.Anything).Return(testRates(), nil).Once()
-		svc := NewExchangeService(rc, st, time.Minute)
+		svc := NewExchangeService(rc, st, time.Minute, nopEvents{})
 
 		got, err := svc.GetRates(context.Background())
 
@@ -36,7 +36,7 @@ func TestGetRates(t *testing.T) {
 	t.Run("exchanger down", func(t *testing.T) {
 		rc, st := new(mockRates), new(mockStorage)
 		rc.On("GetRates", mock.Anything).Return(nil, errors.New("unavailable")).Once()
-		svc := NewExchangeService(rc, st, time.Minute)
+		svc := NewExchangeService(rc, st, time.Minute, nopEvents{})
 
 		_, err := svc.GetRates(context.Background())
 
@@ -64,7 +64,7 @@ func TestExchange_Success(t *testing.T) {
 			newBal := balances{tt.from: dec("0"), tt.to: dec(tt.wantExchanged)}
 			st.On("Exchange", mock.Anything, int64(7), tt.from, tt.to, decEq(tt.amount), decEq(tt.wantExchanged)).
 				Return(newBal, nil).Once()
-			svc := NewExchangeService(rc, st, time.Minute)
+			svc := NewExchangeService(rc, st, time.Minute, nopEvents{})
 
 			res, err := svc.Exchange(context.Background(), 7, tt.from, tt.to, dec(tt.amount))
 
@@ -81,7 +81,7 @@ func TestExchange_UsesCache(t *testing.T) {
 	rc, st := new(mockRates), new(mockStorage)
 	rc.On("GetRates", mock.Anything).Return(testRates(), nil).Once() // ровно один поход в exchanger
 	st.On("Exchange", mock.Anything, int64(7), "USD", "RUB", mock.Anything, mock.Anything).Return(balances{}, nil).Twice()
-	svc := NewExchangeService(rc, st, time.Minute)
+	svc := NewExchangeService(rc, st, time.Minute, nopEvents{})
 
 	_, err := svc.Exchange(context.Background(), 7, "USD", "RUB", dec("1"))
 	require.NoError(t, err)
@@ -109,7 +109,7 @@ func TestExchange_InvalidInput(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			rc, st := new(mockRates), new(mockStorage)
 			rc.On("GetRates", mock.Anything).Return(testRates(), nil).Maybe() // для части кейсов до курсов не дойдёт
-			svc := NewExchangeService(rc, st, time.Minute)
+			svc := NewExchangeService(rc, st, time.Minute, nopEvents{})
 
 			_, err := svc.Exchange(context.Background(), 7, tt.from, tt.to, dec(tt.amount))
 
@@ -143,7 +143,7 @@ func TestExchange_Errors(t *testing.T) {
 			rc.On("GetRates", mock.Anything).Return(tt.rates, tt.ratesErr).Once()
 			st.On("Exchange", mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything, mock.Anything).
 				Return(nil, tt.storageErr).Maybe()
-			svc := NewExchangeService(rc, st, time.Minute)
+			svc := NewExchangeService(rc, st, time.Minute, nopEvents{})
 
 			_, err := svc.Exchange(context.Background(), 7, "USD", "RUB", dec("10"))
 

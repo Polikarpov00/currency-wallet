@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 
+	"github.com/Polikarpov00/gw-currency-wallet/internal/events"
 	"github.com/Polikarpov00/gw-currency-wallet/internal/storages"
 	"github.com/shopspring/decimal"
 	"github.com/stretchr/testify/mock"
@@ -75,4 +76,18 @@ func dec(s string) decimal.Decimal {
 func decEq(s string) any {
 	want := dec(s)
 	return mock.MatchedBy(func(d decimal.Decimal) bool { return d.Equal(want) })
+}
+
+// nopEvents — заглушка EventPublisher для тестов, где события не проверяем.
+type nopEvents struct{}
+
+func (nopEvents) Publish(context.Context, events.Event) {}
+
+// recordEvents запоминает опубликованные события, чтобы тест мог их проверить.
+type recordEvents struct {
+	got []events.Event
+}
+
+func (r *recordEvents) Publish(_ context.Context, e events.Event) {
+	r.got = append(r.got, e)
 }

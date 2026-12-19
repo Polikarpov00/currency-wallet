@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/Polikarpov00/gw-currency-wallet/internal/config"
+	"github.com/Polikarpov00/gw-currency-wallet/internal/events"
 	"github.com/Polikarpov00/gw-currency-wallet/internal/exchanger"
 	"github.com/Polikarpov00/gw-currency-wallet/internal/handler"
 	"github.com/Polikarpov00/gw-currency-wallet/internal/service"
@@ -21,14 +22,14 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-//	@title						gw-currency-wallet API
-//	@version					1.0
-//	@description				Кошелёк: регистрация, баланс, пополнение, вывод и обмен валют.
-//	@BasePath					/api/v1
-//	@securityDefinitions.apikey	BearerAuth
-//	@in							header
-//	@name						Authorization
-//	@description				Введи: Bearer <токен из /login>
+// @title						gw-currency-wallet API
+// @version					1.0
+// @description				Кошелёк: регистрация, баланс, пополнение, вывод и обмен валют.
+// @BasePath					/api/v1
+// @securityDefinitions.apikey	BearerAuth
+// @in							header
+// @name						Authorization
+// @description				Введи: Bearer <токен из /login>
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
@@ -63,9 +64,17 @@ func run() error {
 	}
 	defer rates.Close()
 
+	publisher := events.NewKafkaPublisher(cfg.KafkaBrokers, cfg.KafkaTopic, log)
+	defer func() {
+		if err := publisher.Close(); err != nil {
+			log.Error("close kafka publisher", slog.Any("error", err))
+		}
+	}()
+	log.Info("kafka publisher ready", slog.Any("brokers", cfg.KafkaBrokers), slog.String("topic", cfg.KafkaTopic))
+
 	auth := service.NewAuthService(store, cfg.JWTSecret, cfg.JWTTTL)
-	wallet := service.NewWalletService(store)
-	exch := service.NewExchangeService(rates, store, cfg.RatesCacheTTL)
+	wallet := service.NewWalletService(store, publisher)
+	exch := service.NewExchangeService(rates, store, cfg.RatesCacheTTL, publisher)
 	h := handler.New(auth, wallet, exch, log)
 
 	gin.SetMode(gin.ReleaseMode)

@@ -12,4 +12,6 @@ const (
 	defaultJWTTTL        string = "24h"
 	defaultExchangerAddr string = "localhost:50051"
 	defaultRatesCacheTTL string = "30s"
+	defaultKafkaBrokers  string = "localhost:9094"
+	defaultKafkaTopic    string = "wallet.events"
 )

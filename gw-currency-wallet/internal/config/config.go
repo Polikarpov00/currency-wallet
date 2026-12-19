@@ -3,6 +3,7 @@ package config
 import (
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/joho/godotenv"
@@ -24,6 +25,8 @@ type Config struct {
 	JWTTTL        time.Duration
 	ExchangerAddr string
 	RatesCacheTTL time.Duration
+	KafkaBrokers  []string
+	KafkaTopic    string
 	DB            DB
 }
 
@@ -62,6 +65,8 @@ func Load(path string) (*Config, error) {
 		JWTTTL:        parsedTTL,
 		ExchangerAddr: getEnv("EXCHANGER_ADDR", defaultExchangerAddr),
 		RatesCacheTTL: parsedCacheTTL,
+		KafkaBrokers:  splitList(getEnv("KAFKA_BROKERS", defaultKafkaBrokers)),
+		KafkaTopic:    getEnv("KAFKA_TOPIC", defaultKafkaTopic),
 		DB: DB{
 			Host:     getEnv("DB_HOST", defaultDBHost),
 			Port:     getEnv("DB_PORT", defaultDBPort),
@@ -81,4 +86,14 @@ func getEnv(key, def string) string {
 		return def
 	}
 	return env
+}
+
+func splitList(s string) []string {
+	var out []string
+	for _, part := range strings.Split(s, ",") {
+		if part = strings.TrimSpace(part); part != "" {
+			out = append(out, part)
+		}
+	}
+	return out
 }
