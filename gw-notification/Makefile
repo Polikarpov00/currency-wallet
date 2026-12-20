@@ -1,4 +1,4 @@
-.PHONY: run build test
+.PHONY: run build test docker-build
 
 run:
 	go run ./cmd -c config.env
@@ -8,3 +8,6 @@ build:
 
 test:
 	go test -race -count=1 ./...
+
+docker-build:
+	docker build -f Dockerfile -t gw-notification ..

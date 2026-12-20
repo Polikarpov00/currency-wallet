@@ -79,6 +79,30 @@ services:
         condition: service_started
       kafka-init:
         condition: service_completed_successfully
+
+  gw-notification:
+    build:
+      context: .
+      dockerfile: gw-notification/Dockerfile
+    environment:
+      LOG_LEVEL: info
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_TOPIC: wallet.events
+      KAFKA_GROUP_ID: gw-notification
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DATABASE: notification
+      MONGO_COLLECTION: large_transfers
+      LARGE_AMOUNT: "30000"
+      BATCH_SIZE: "100"
+      BATCH_TIMEOUT: 1s
+      RETRY_MAX_ATTEMPTS: "5"
+    restart: on-failure   # сдался после ретраев → Docker перезапустит, пачка придёт заново
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      mongo:
+        condition: service_healthy
+
   kafka:
     image: apache/kafka:4.1.1
     environment:

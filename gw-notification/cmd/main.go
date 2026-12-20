@@ -39,7 +39,10 @@ func run() error {
 		slog.Any("kafka_brokers", cfg.Kafka.Brokers),
 		slog.String("topic", cfg.Kafka.Topic),
 		slog.String("group_id", cfg.Kafka.GroupID),
-		slog.String("large_amount", cfg.LargeAmount.String()))
+		slog.String("large_amount", cfg.LargeAmount.String()),
+		slog.Int("batch_size", cfg.Batch.Size),
+		slog.String("batch_timeout", cfg.Batch.Timeout.String()),
+		slog.Int("retry_max_attempts", cfg.Batch.MaxAttempts))
 
 	store, err := mongo.New(ctx, cfg.Mongo.URI, cfg.Mongo.Database, cfg.Mongo.Collection)
 	if err != nil {
@@ -54,7 +57,12 @@ func run() error {
 	}()
 	log.Info("mongo connected", slog.String("database", cfg.Mongo.Database))
 
-	cons := consumer.New(cfg.Kafka.Brokers, cfg.Kafka.Topic, cfg.Kafka.GroupID, store, cfg.LargeAmount, log)
+	cons := consumer.New(cfg.Kafka.Brokers, cfg.Kafka.Topic, cfg.Kafka.GroupID, store, consumer.Settings{
+		LargeAmount:  cfg.LargeAmount,
+		BatchSize:    cfg.Batch.Size,
+		BatchTimeout: cfg.Batch.Timeout,
+		MaxAttempts:  cfg.Batch.MaxAttempts,
+	}, log)
 	defer func() {
 		if err := cons.Close(); err != nil {
 			log.Error("close consumer", slog.Any("error", err))
