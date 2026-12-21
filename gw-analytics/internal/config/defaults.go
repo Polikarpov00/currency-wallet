@@ -2,6 +2,7 @@ package config
 
 const (
 	defaultLogLevel           string = "info"
+	defaultHTTPPort           string = "8082"
 	defaultKafkaBrokers       string = "localhost:9094"
 	defaultKafkaTopic         string = "wallet.events"
 	defaultKafkaGroupID       string = "gw-analytics"

@@ -2,18 +2,26 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"log/slog"
+	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
+
+	"golang.org/x/sync/errgroup"
 
 	"github.com/Polikarpov00/gw-analytics/internal/config"
 	"github.com/Polikarpov00/gw-analytics/internal/consumer"
+	"github.com/Polikarpov00/gw-analytics/internal/handler"
 	"github.com/Polikarpov00/gw-analytics/internal/storages/clickhouse"
 	"github.com/Polikarpov00/gw-analytics/pkg/logger"
 )
+
+const shutdownTimeout = 5 * time.Second
 
 func main() {
 	if err := run(); err != nil {
@@ -35,6 +43,7 @@ func run() error {
 	log := logger.New(cfg.LogLevel)
 	slog.SetDefault(log)
 	log.Info("config loaded",
+		slog.String("http_port", cfg.HTTPPort),
 		slog.Any("kafka_brokers", cfg.Kafka.Brokers),
 		slog.String("topic", cfg.Kafka.Topic),
 		slog.String("group_id", cfg.Kafka.GroupID),
@@ -65,9 +74,40 @@ func run() error {
 		}
 	}()
 
-	if err := cons.Run(ctx); err != nil {
+	srv := &http.Server{
+		Addr:              ":" + cfg.HTTPPort,
+		Handler:           handler.New(store, log).Routes(),
+		ReadHeaderTimeout: 5 * time.Second,
+	}
+
+	g, gctx := errgroup.WithContext(ctx)
+
+	g.Go(func() error {
+		return cons.Run(gctx)
+	})
+
+	g.Go(func() error {
+		log.Info("http server started", slog.String("addr", srv.Addr))
+		if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
+			return fmt.Errorf("http server: %w", err)
+		}
+		return nil
+	})
+
+	g.Go(func() error {
+		<-gctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
+		defer cancel()
+		if err := srv.Shutdown(shutdownCtx); err != nil {
+			return fmt.Errorf("http shutdown: %w", err)
+		}
+		log.Info("http server stopped")
+		return nil
+	})
+
+	if err := g.Wait(); err != nil {
 		return err
 	}
-	log.Info("consumer stopped")
+	log.Info("service stopped")
 	return nil
 }

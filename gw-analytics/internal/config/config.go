@@ -31,6 +31,7 @@ type Batch struct {
 
 type Config struct {
 	LogLevel   string
+	HTTPPort   string
 	Kafka      Kafka
 	ClickHouse ClickHouse
 	Batch      Batch
@@ -59,6 +60,7 @@ func Load(path string) (*Config, error) {
 
 	cfg := &Config{
 		LogLevel: getEnv("LOG_LEVEL", defaultLogLevel),
+		HTTPPort: getEnv("HTTP_PORT", defaultHTTPPort),
 		Kafka: Kafka{
 			Brokers: splitList(getEnv("KAFKA_BROKERS", defaultKafkaBrokers)),
 			Topic:   getEnv("KAFKA_TOPIC", defaultKafkaTopic),
