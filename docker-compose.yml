@@ -179,6 +179,32 @@ services:
       clickhouse:
         condition: service_healthy
 
+  gw-analytics:
+    build:
+      context: .
+      dockerfile: gw-analytics/Dockerfile
+    environment:
+      LOG_LEVEL: info
+      HTTP_PORT: "8082"
+      KAFKA_BROKERS: kafka:9092
+      KAFKA_TOPIC: wallet.events
+      KAFKA_GROUP_ID: gw-analytics
+      CLICKHOUSE_ADDR: clickhouse:9000
+      CLICKHOUSE_DATABASE: analytics
+      CLICKHOUSE_USER: analytics
+      CLICKHOUSE_PASSWORD: analytics
+      BATCH_SIZE: "1000"
+      BATCH_TIMEOUT: 1s
+      RETRY_MAX_ATTEMPTS: "5"
+    ports:
+      - "8082:8082"
+    restart: on-failure
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      analytics-migrate:
+        condition: service_completed_successfully
+
 volumes:
   pgdata:
   mongodata:

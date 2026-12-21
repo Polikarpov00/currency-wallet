@@ -1,6 +1,6 @@
 CH_URL ?= clickhouse://localhost:9000?username=analytics&password=analytics&database=analytics
 
-.PHONY: run build test migrate-up migrate-down migrate-force
+.PHONY: run build test migrate-up migrate-down migrate-force docker-build
 
 run:
 	go run ./cmd -c config.env
@@ -19,3 +19,6 @@ migrate-down:
 
 migrate-force:
 	migrate -path migrations -database "$(CH_URL)" force $(V)
+
+docker-build:
+	docker build -f Dockerfile -t gw-analytics ..
