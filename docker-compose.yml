@@ -38,6 +38,10 @@ services:
       DB_SSLMODE: disable
     ports:
       - "50051:50051"
+    healthcheck:
+      test: ["CMD", "nc", "-z", "localhost", "50051"]
+      interval: 2s
+      retries: 15
     depends_on:
       exchanger-migrate:
         condition: service_completed_successfully
@@ -76,7 +80,7 @@ services:
       wallet-migrate:
         condition: service_completed_successfully
       gw-exchanger:
-        condition: service_started
+        condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
 
